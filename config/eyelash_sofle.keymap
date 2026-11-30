@@ -110,7 +110,7 @@
 
         full_screen {
             bindings = <&kp LG(UP_ARROW)>;
-            key-positions = <30 28 16>;
+            key-positions = <30 28>;
             require-prior-idle-ms = <100>;
             timeout-ms = <10>;
         };
