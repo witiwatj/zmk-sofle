@@ -283,7 +283,7 @@ combos:
   k: Gui+$$mdi:arrow-right-bold$$
 - p: [30, 28]
   k: Gui+$$mdi:arrow-up-bold$$
-- p: [30, 28, 29]
+- p: [41, 43]
   k: Gui+$$mdi:arrow-down-bold$$
 - p: [29, 28]
   k: Sft+Gui+$$mdi:arrow-left-bold$$
