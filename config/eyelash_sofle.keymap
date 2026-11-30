@@ -117,7 +117,7 @@
 
         minimize {
             bindings = <&kp LG(DOWN)>;
-            key-positions = <30 28 29>;
+            key-positions = <41 43>;
             require-prior-idle-ms = <100>;
             timeout-ms = <10>;
         };
