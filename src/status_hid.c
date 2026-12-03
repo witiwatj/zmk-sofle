@@ -25,7 +25,26 @@
  *     5      address type
  *     6..11  address, little endian (byte 11 is the first byte of AA:BB:...)
  *
- * A report from the host whose first byte is 0x01 asks for everything again.
+ *   LIGHTS  (byte 0 = 0x03)
+ *     1      protocol version (1)
+ *     2      backlight: bit0 present, bit1 on
+ *     3      backlight brightness %
+ *     4      underglow: bit0 present, bit1 on
+ *     5..6   underglow hue (0..359, little endian)
+ *     7      underglow saturation %
+ *     8      underglow brightness %
+ *     9      underglow effect index
+ *   (lighting state is the left half's; the right half follows the same commands)
+ *
+ * Commands from the host (byte 0):
+ *   0x01                 send everything again
+ *   0x10 index           select BLE profile (0-based)
+ *   0x11 what            output: 0 USB, 1 BLE, 2 toggle
+ *   0x12 op index        layer: op 0 = go to (only this one on top of base),
+ *                        1 toggle, 2 on, 3 off
+ *   0x20 cmd param       backlight: &bl command (BL_ON_CMD..BL_SET_CMD), param
+ *   0x21 cmd p0 p1 p2 p3 underglow: &rgb_ug command (RGB_TOG_CMD..), param LE
+ * Lighting commands run the &bl / &rgb_ug behaviors, so both halves change.
  * Changes are sent on their own after a short debounce.
  */
 
@@ -46,6 +65,19 @@
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
+#include <zmk/behavior.h>
+#include <zmk/events/position_state_changed.h>
+#include <dt-bindings/zmk/backlight.h>
+#include <dt-bindings/zmk/rgb.h>
+#if IS_ENABLED(CONFIG_ZMK_BACKLIGHT)
+#include <zmk/backlight.h>
+#endif
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW)
+#include <zmk/rgb_underglow.h>
+#endif
+
+#define HAS_BL (IS_ENABLED(CONFIG_ZMK_BACKLIGHT) && DT_NODE_HAS_STATUS(DT_NODELABEL(bl), okay))
+#define HAS_UG (IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW) && DT_NODE_HAS_STATUS(DT_NODELABEL(rgb_ug), okay))
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -53,11 +85,18 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define STATUS_HID_VERSION 1
 #define MSG_STATUS 0x01
 #define MSG_PROFILE 0x02
+#define MSG_LIGHTS 0x03
 #define REQ_ALL 0x01
+#define CMD_BT_SELECT 0x10
+#define CMD_OUTPUT 0x11
+#define CMD_LAYER 0x12
+#define CMD_BACKLIGHT 0x20
+#define CMD_UNDERGLOW 0x21
 #define LAYER_NAME_OFFSET 12
 
 static uint8_t peripheral_battery = 0xFF;
 static bool send_profiles;
+static bool send_lights;
 static bool queue_started;
 
 /* Own queue: a USB send can wait up to 30 ms for the previous transfer. */
@@ -153,8 +192,33 @@ static void send_profile(uint8_t index) {
 }
 #endif
 
+static void send_lights_report(void) {
+    memset(report, 0, sizeof(report));
+    report[0] = MSG_LIGHTS;
+    report[1] = STATUS_HID_VERSION;
+#if HAS_BL
+    report[2] = BIT(0) | (zmk_backlight_is_on() ? BIT(1) : 0);
+    report[3] = zmk_backlight_get_brt();
+#endif
+#if HAS_UG
+    bool on = false;
+    zmk_rgb_underglow_get_state(&on);
+    struct zmk_led_hsb c = zmk_rgb_underglow_calc_brt(0);
+    report[4] = BIT(0) | (on ? BIT(1) : 0);
+    sys_put_le16(c.h, &report[5]);
+    report[7] = c.s;
+    report[8] = c.b;
+    report[9] = (uint8_t)zmk_rgb_underglow_calc_effect(0);
+#endif
+    send();
+}
+
 static void status_work_handler(struct k_work *work) {
     send_status();
+    if (send_lights) {
+        send_lights = false;
+        send_lights_report();
+    }
 #if IS_ENABLED(CONFIG_ZMK_BLE)
     if (send_profiles) {
         send_profiles = false;
@@ -167,21 +231,127 @@ static void status_work_handler(struct k_work *work) {
 
 static K_WORK_DELAYABLE_DEFINE(status_work, status_work_handler);
 
-static void schedule(bool profiles) {
+static void schedule_after(bool profiles, bool lights, k_timeout_t delay) {
     if (profiles) {
         send_profiles = true;
+    }
+    if (lights) {
+        send_lights = true;
     }
     if (!queue_started) {
         return;
     }
-    k_work_reschedule_for_queue(&status_hid_q, &status_work, K_MSEC(40));
+    k_work_reschedule_for_queue(&status_hid_q, &status_work, delay);
 }
+
+static void schedule(bool profiles) { schedule_after(profiles, false, K_MSEC(40)); }
+
+/* Host commands: copied out of the HID callback, run on the system work queue
+ * like the keymap's own behaviors. */
+#define CMD_LEN 8
+K_MSGQ_DEFINE(status_hid_cmds, CMD_LEN, 16, 4);
+
+static void press_release(const char *behavior, uint32_t param1, uint32_t param2) {
+    struct zmk_behavior_binding binding = {
+        .behavior_dev = behavior, .param1 = param1, .param2 = param2};
+    struct zmk_behavior_binding_event event = {
+        .layer = 0,
+        .position = 0,
+        .timestamp = k_uptime_get(),
+#if IS_ENABLED(CONFIG_ZMK_SPLIT)
+        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
+#endif
+    };
+    zmk_behavior_invoke_binding(&binding, event, true);
+    zmk_behavior_invoke_binding(&binding, event, false);
+}
+
+static void run_command(const uint8_t *c) {
+    switch (c[0]) {
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+    case CMD_BT_SELECT:
+        if (c[1] < ZMK_BLE_PROFILE_COUNT) {
+            zmk_ble_prof_select(c[1]);
+        }
+        break;
+#endif
+    case CMD_OUTPUT:
+        if (c[1] == 0) {
+            zmk_endpoints_select_transport(ZMK_TRANSPORT_USB);
+        } else if (c[1] == 1) {
+            zmk_endpoints_select_transport(ZMK_TRANSPORT_BLE);
+        } else {
+            zmk_endpoints_toggle_transport();
+        }
+        break;
+    case CMD_LAYER: {
+        if (c[2] >= ZMK_KEYMAP_LAYERS_LEN) {
+            break;
+        }
+        zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(c[2]);
+        if (id == ZMK_KEYMAP_LAYER_ID_INVAL) {
+            break;
+        }
+        switch (c[1]) {
+        case 0:
+            zmk_keymap_layer_to(id);
+            break;
+        case 1:
+            zmk_keymap_layer_toggle(id);
+            break;
+        case 2:
+            zmk_keymap_layer_activate(id);
+            break;
+        case 3:
+            zmk_keymap_layer_deactivate(id);
+            break;
+        }
+        break;
+    }
+#if HAS_BL
+    case CMD_BACKLIGHT:
+        if (c[1] <= BL_SET_CMD) {
+            press_release(DEVICE_DT_NAME(DT_NODELABEL(bl)), c[1], c[2]);
+        }
+        schedule_after(false, true, K_MSEC(150));
+        break;
+#endif
+#if HAS_UG
+    case CMD_UNDERGLOW:
+        if (c[1] <= RGB_COLOR_HSB_CMD) {
+            press_release(DEVICE_DT_NAME(DT_NODELABEL(rgb_ug)), c[1], sys_get_le32(&c[2]));
+        }
+        schedule_after(false, true, K_MSEC(150));
+        break;
+#endif
+    default:
+        break;
+    }
+}
+
+static void cmd_work_handler(struct k_work *work) {
+    uint8_t c[CMD_LEN];
+    while (k_msgq_get(&status_hid_cmds, c, K_NO_WAIT) == 0) {
+        run_command(c);
+    }
+}
+
+static K_WORK_DEFINE(cmd_work, cmd_work_handler);
 
 static int status_hid_listener(const zmk_event_t *eh) {
     const struct raw_hid_received_event *rx = as_raw_hid_received_event(eh);
     if (rx != NULL) {
-        if (rx->length > 0 && rx->data[0] == REQ_ALL) {
-            schedule(true);
+        if (rx->length == 0) {
+            return ZMK_EV_EVENT_BUBBLE;
+        }
+        if (rx->data[0] == REQ_ALL) {
+            schedule_after(true, true, K_MSEC(40));
+        } else if (rx->data[0] >= CMD_BT_SELECT) {
+            uint8_t c[CMD_LEN] = {0};
+            memcpy(c, rx->data, MIN(rx->length, CMD_LEN));
+            if (k_msgq_put(&status_hid_cmds, c, K_NO_WAIT) == 0) {
+                k_work_submit(&cmd_work);
+            }
         }
         return ZMK_EV_EVENT_BUBBLE;
     }
