@@ -7,7 +7,6 @@ layers:
   - {t: '3', s: '#'}
   - {t: '4', s: $}
   - {t: '5', s: '%'}
-  - $$mdi:arrow-up-bold$$
   - {t: '6', s: ^}
   - {t: '7', s: '&'}
   - {t: '8', s: '*'}
@@ -20,7 +19,6 @@ layers:
   - E
   - R
   - T
-  - $$mdi:arrow-down-bold$$
   - Y
   - U
   - I
@@ -33,7 +31,6 @@ layers:
   - D
   - F
   - G
-  - $$mdi:arrow-left-bold$$
   - H
   - J
   - K
@@ -46,7 +43,6 @@ layers:
   - C
   - V
   - B
-  - $$mdi:arrow-right-bold$$
   - N
   - M
   - {t: ',', s: <}
@@ -60,7 +56,6 @@ layers:
   - $$mdi:keyboard-space$$
   - arrow
   - {t: '$$mdi:keyboard-return$$', type: enter}
-  - {t: '$$mdi:keyboard-return$$', type: enter}
   - arrow
   - $$mdi:apple-keyboard-option$$
   - RGUI
@@ -72,13 +67,11 @@ layers:
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: /, s: '?'}
   - '*'
   - {t: '-', s: _}
   - {t: '=', s: +}
-  - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
@@ -98,13 +91,11 @@ layers:
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
   - {t: '4', s: $}
   - {t: '5', s: '%'}
   - {t: '6', s: ^}
   - +
   - $$mdi:arrow-up-bold$$
-  - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
@@ -118,7 +109,6 @@ layers:
   - $$mdi:arrow-left-bold$$
   - $$mdi:arrow-down-bold$$
   - $$mdi:arrow-right-bold$$
-  - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
@@ -145,9 +135,7 @@ layers:
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
-  - {t: '$$mdi:minus-circle-outline$$', type: none}
   - $$mdi:arrow-up-bold$$
-  - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
@@ -164,12 +152,10 @@ layers:
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - Alt+Gui+A
   - {t: '$$mdi:minus-circle-outline$$', type: none}
-  - {t: '$$mdi:minus-circle-outline$$', type: none}
   - $$mdi:arrow-left-bold$$
   - $$mdi:arrow-down-bold$$
   - $$mdi:arrow-right-bold$$
   - $$mdi:arrow-up-bold$$
-  - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
@@ -190,7 +176,6 @@ layers:
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: held}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
-  - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: held alternate}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
   - {t: '$$mdi:minus-circle-outline$$', type: none}
@@ -202,7 +187,6 @@ layers:
   - {h: '3', s: '$$mdi:bluetooth-connect$$'}
   - {h: '4', s: '$$mdi:bluetooth-connect$$'}
   - {h: '5', s: '$$mdi:bluetooth-connect$$', type: held}
-  - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
@@ -237,11 +221,8 @@ layers:
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
   - OUT USB
   - OUT BLE
-  - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:backup-restore$$', type: bootloader}
@@ -259,33 +240,32 @@ layers:
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
 combos:
-- p: [14, 28, 40]
+- p: [13, 26, 37]
   k: '&soft_off'
-- p: [24, 25]
-  k: $$mdi:backspace-reverse-outline$$
-- p: [11, 10]
-  k: {t: '=', s: +}
-- p: [22, 36]
-  k: {t: \, s: '|'}
 - p: [22, 23]
+  k: $$mdi:backspace-reverse-outline$$
+- p: [10, 9]
+  k: {t: '=', s: +}
+- p: [20, 33]
+  k: {t: \, s: '|'}
+- p: [20, 21]
   k: {t: '[', s: '{'}
-- p: [24, 23]
+- p: [22, 21]
   k: {t: ']', s: '}'}
-- p: [57, 59]
+- p: [53, 54]
   k: {t: LAYER0, h: toggle}
 - p: [0, 5]
   k: {t: layer3, h: '$$mdi:gesture-tap-hold$$'}
-- p: [28, 16]
+- p: [26, 15]
   k: Gui+$$mdi:arrow-left-bold$$
-- p: [30, 16]
+- p: [28, 15]
   k: Gui+$$mdi:arrow-right-bold$$
-- p: [30, 28]
+- p: [28, 26]
   k: Gui+$$mdi:arrow-up-bold$$
-- p: [41, 43]
+- p: [38, 40]
   k: Gui+$$mdi:arrow-down-bold$$
-- p: [29, 28]
+- p: [27, 26]
   k: Sft+Gui+$$mdi:arrow-left-bold$$
-- p: [29, 30]
+- p: [27, 28]
   k: Sft+Gui+$$mdi:arrow-right-bold$$
