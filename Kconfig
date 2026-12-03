@@ -1,0 +1,5 @@
+config ZMK_STATUS_HID
+    bool "Report battery, Bluetooth profiles and layer to the host over raw HID"
+    depends on RAW_HID
+    default y
+    imply ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING
