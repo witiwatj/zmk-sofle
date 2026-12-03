@@ -28,8 +28,12 @@
 
 &soft_off { hold-time-ms = <2000>; };
 
-// No joystick on this keyboard: its five keys (right half, matrix column 7)
-// are left out of the layout and the matrix, so key positions run 0..58.
+// No knob.
+&left_encoder { status = "disabled"; };
+
+// This keyboard has no joystick (right half, matrix column 7) and no knob or
+// knob press (left half, row 4 column 0): those keys are left out of the
+// layout and the matrix, so key positions run 0..57 and both halves match.
 // Overridden here rather than in boards/ so it applies whichever copy of the
 // board files the build picks up.
 &default_transform {
@@ -38,7 +42,7 @@
         RC(1,0) RC(1,1) RC(1,2) RC(1,3) RC(1,4) RC(1,5) RC(1,8) RC(1,9) RC(1,10) RC(1,11) RC(1,12) RC(1,13)
         RC(2,0) RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5) RC(2,8) RC(2,9) RC(2,10) RC(2,11) RC(2,12) RC(2,13)
         RC(3,0) RC(3,1) RC(3,2) RC(3,3) RC(3,4) RC(3,5) RC(3,8) RC(3,9) RC(3,10) RC(3,11) RC(3,12) RC(3,13)
-        RC(4,0) RC(4,1) RC(4,2) RC(4,3) RC(4,4) RC(4,5) RC(4,8) RC(4,9) RC(4,10) RC(4,11) RC(4,12)
+        RC(4,1) RC(4,2) RC(4,3) RC(4,4) RC(4,5) RC(4,8) RC(4,9) RC(4,10) RC(4,11) RC(4,12)
     >;
 };
 
@@ -92,7 +96,6 @@
         , <&key_physical_attrs 100 100 1350  312       0     0     0>
         , <&key_physical_attrs 100 100 1450  350       0     0     0>
         , <&key_physical_attrs 100 100 1550  350       0     0     0>
-        , <&key_physical_attrs 100 100  650  338       0     0     0>
         , <&key_physical_attrs 100 100  200  412       0     0     0>
         , <&key_physical_attrs 100 100  300  400       0     0     0>
         , <&key_physical_attrs 100 100  400  412       0     0     0>
@@ -107,13 +110,6 @@
 };
 
 / {
-    scroll_encoder: scroll_encoder {
-        compatible = "zmk,behavior-sensor-rotate";
-        #sensor-binding-cells = <0>;
-        bindings = <&msc SCRL_DOWN>, <&msc SCRL_UP>;
-
-        tap-ms = <100>;
-    };
 
     TH_2: TH_2 {
         compatible = "zmk,behavior-hold-tap";
@@ -165,7 +161,7 @@
 
         Reset_layer {
             bindings = <&to 0>;
-            key-positions = <53 54>;
+            key-positions = <52 53>;
         };
 
         Connect {
@@ -238,14 +234,12 @@
 
         layer0 {
             bindings = <
-&kp ESC     &kp N1  &TH_2 F2 N2   &kp N3    &kp N4     &kp N5  &kp N6   &kp N7  &kp N8     &kp N9    &kp N0    &TH_2 LC(BSPC) BACKSPACE
-&kp TAB     &kp Q   &kp W         &kp E     &kp R      &kp T   &kp Y    &kp U   &kp I      &kp O     &kp P     &kp MINUS
-&kp LCTRL   &kp A   &kp S         &kp D     &kp F      &kp G   &kp H    &kp J   &kp K      &kp L     &kp SEMI  &kp SQT
-&kp LSHFT   &kp Z   &kp X         &kp C     &kp V      &kp B   &kp N    &kp M   &kp COMMA  &kp DOT   &kp FSLH  &kp RSHFT
-&kp C_MUTE  &tog 1  &kp LEFT_GUI  &kp LALT  &kp SPACE  &mo 2   &kp RET  &mo 2   &kp RALT   &kp RGUI  &tog 2
+&kp ESC    &kp N1  &TH_2 F2 N2   &kp N3    &kp N4     &kp N5  &kp N6   &kp N7  &kp N8     &kp N9    &kp N0    &TH_2 LC(BSPC) BACKSPACE
+&kp TAB    &kp Q   &kp W         &kp E     &kp R      &kp T   &kp Y    &kp U   &kp I      &kp O     &kp P     &kp MINUS
+&kp LCTRL  &kp A   &kp S         &kp D     &kp F      &kp G   &kp H    &kp J   &kp K      &kp L     &kp SEMI  &kp SQT
+&kp LSHFT  &kp Z   &kp X         &kp C     &kp V      &kp B   &kp N    &kp M   &kp COMMA  &kp DOT   &kp FSLH  &kp RSHFT
+           &tog 1  &kp LEFT_GUI  &kp LALT  &kp SPACE  &mo 2   &kp RET  &mo 2   &kp RALT   &kp RGUI  &tog 2
             >;
-
-            sensor-bindings = <&inc_dec_kp C_VOLUME_UP C_VOL_DN>;
             display-name = "LAYER0";
         };
 
@@ -255,11 +249,10 @@
 &trans  &trans  &trans  &trans  &trans  &trans  &kp N7  &kp N8    &kp N9    &kp PLUS   &kp LS(LPAR)  &kp LS(RPAR)
 &trans  &trans  &trans  &trans  &trans  &trans  &kp N4  &kp N5    &kp N6    &kp PLUS   &kp UP        &trans
 &trans  &trans  &trans  &trans  &trans  &trans  &kp N1  &kp N2    &kp N3    &kp LEFT   &kp DOWN      &kp RIGHT
-&trans  &trans  &trans  &trans  &trans  &trans  &kp N0  &kp N0    &kp N0    &kp DOT    &kp RET
+        &trans  &trans  &trans  &trans  &trans  &kp N0  &kp N0    &kp N0    &kp DOT    &kp RET
             >;
 
             display-name = "layer4";
-            sensor-bindings = <&scroll_encoder>;
         };
 
         arrow {
@@ -268,7 +261,7 @@
 &none  &none                                          &kp UP                                         &none                                          &none                                          &none                              &none  &mkp LCLK  &kp UP    &mkp RCLK  &none     &none
 &none  &kp LEFT                                       &kp DOWN                                       &kp RIGHT                                      &none                                          &kp LA(LG(A))                      &none  &kp LEFT   &kp DOWN  &kp RIGHT  &kp UP    &none
 &none  &none                                          &none                                          &none                                          &none                                          &none                              &none  &none      &none     &kp LEFT   &kp DOWN  &kp RIGHT
-&none  &none                                          &none                                          &none                                          &none                                          &none                              &none  &none      &none     &none      &none
+       &none                                          &none                                          &none                                          &none                                          &none                              &none  &none      &none     &none      &none
             >;
         };
 
@@ -278,11 +271,10 @@
 &trans      &bt BT_DISC 0  &bt BT_DISC 1  &bt BT_DISC 2  &bt BT_DISC 3  &bt BT_DISC 4  &trans  &trans  &trans      &trans     &trans       &trans
 &trans      &trans         &trans         &trans         &trans         &trans         &trans  &trans  &trans      &trans     &trans       &trans
 &trans      &trans         &trans         &trans         &out OUT_USB   &out OUT_BLE   &trans  &trans  &sys_reset  &soft_off  &bootloader  &trans
-&trans      &trans         &trans         &trans         &trans         &trans         &trans  &trans  &trans      &trans     &trans
+            &trans         &trans         &trans         &trans         &trans         &trans  &trans  &trans      &trans     &trans
             >;
 
             display-name = "layer3";
-            sensor-bindings = <&scroll_encoder>;
         };
     };
 };
