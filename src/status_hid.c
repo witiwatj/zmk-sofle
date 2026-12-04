@@ -29,7 +29,8 @@
  *     1      protocol version (1)
  *     2      backlight: bit0 present, bit1 on
  *     3      backlight brightness %
- *     4      underglow: bit0 present, bit1 on
+ *     4      underglow: bit0 present, bit1 on, bit2 keyboard idle (ZMK turns the
+ *            underglow off while idle), bit3 on as set (what it returns to on waking)
  *     5..6   underglow hue (0..359, little endian)
  *     7      underglow saturation %
  *     8      underglow brightness %
@@ -42,9 +43,12 @@
  *   0x11 what            output: 0 USB, 1 BLE, 2 toggle
  *   0x12 op index        layer: op 0 = go to (only this one on top of base),
  *                        1 toggle, 2 on, 3 off
+ *   0x13                 clear the active BLE profile's pairing (BT_CLR)
  *   0x20 cmd param       backlight: &bl command (BL_ON_CMD..BL_SET_CMD), param
  *   0x21 cmd p0 p1 p2 p3 underglow: &rgb_ug command (RGB_TOG_CMD..), param LE
  * Lighting commands run the &bl / &rgb_ug behaviors, so both halves change.
+ * Underglow set from the host while the keyboard is idle would be undone by
+ * ZMK's idle auto-off when the keyboard wakes: the setting is put back then.
  * Changes are sent on their own after a short debounce.
  */
 
@@ -65,6 +69,8 @@
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
+#include <zmk/activity.h>
+#include <zmk/events/activity_state_changed.h>
 #include <zmk/behavior.h>
 #include <zmk/events/position_state_changed.h>
 #include <dt-bindings/zmk/backlight.h>
@@ -90,6 +96,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define CMD_BT_SELECT 0x10
 #define CMD_OUTPUT 0x11
 #define CMD_LAYER 0x12
+#define CMD_BT_CLEAR 0x13
 #define CMD_BACKLIGHT 0x20
 #define CMD_UNDERGLOW 0x21
 #define LAYER_NAME_OFFSET 12
@@ -98,6 +105,10 @@ static uint8_t peripheral_battery = 0xFF;
 static bool send_profiles;
 static bool send_lights;
 static bool queue_started;
+#if HAS_UG
+/* Underglow on/off as last set (-1 = not known yet). */
+static int8_t ug_wanted = -1;
+#endif
 
 /* Own queue: a USB send can wait up to 30 ms for the previous transfer. */
 K_THREAD_STACK_DEFINE(status_hid_stack, 1536);
@@ -204,7 +215,12 @@ static void send_lights_report(void) {
     bool on = false;
     zmk_rgb_underglow_get_state(&on);
     struct zmk_led_hsb c = zmk_rgb_underglow_calc_brt(0);
-    report[4] = BIT(0) | (on ? BIT(1) : 0);
+    bool idle = zmk_activity_get_state() != ZMK_ACTIVITY_ACTIVE;
+    if (ug_wanted < 0 && !idle) {
+        ug_wanted = on;
+    }
+    bool wanted = ug_wanted < 0 ? on : ug_wanted;
+    report[4] = BIT(0) | (on ? BIT(1) : 0) | (idle ? BIT(2) : 0) | (wanted ? BIT(3) : 0);
     sys_put_le16(c.h, &report[5]);
     report[7] = c.s;
     report[8] = c.b;
@@ -274,6 +290,10 @@ static void run_command(const uint8_t *c) {
             zmk_ble_prof_select(c[1]);
         }
         break;
+    case CMD_BT_CLEAR:
+        zmk_ble_clear_bonds();
+        schedule_after(true, false, K_MSEC(300));
+        break;
 #endif
     case CMD_OUTPUT:
         if (c[1] == 0) {
@@ -320,6 +340,11 @@ static void run_command(const uint8_t *c) {
     case CMD_UNDERGLOW:
         if (c[1] <= RGB_COLOR_HSB_CMD) {
             press_release(DEVICE_DT_NAME(DT_NODELABEL(rgb_ug)), c[1], sys_get_le32(&c[2]));
+            if (c[1] == RGB_TOG_CMD || c[1] == RGB_ON_CMD || c[1] == RGB_OFF_CMD) {
+                bool on = false;
+                zmk_rgb_underglow_get_state(&on);
+                ug_wanted = on;
+            }
         }
         schedule_after(false, true, K_MSEC(150));
         break;
@@ -337,6 +362,23 @@ static void cmd_work_handler(struct k_work *work) {
 }
 
 static K_WORK_DEFINE(cmd_work, cmd_work_handler);
+
+/* After the keyboard wakes or goes idle (ZMK's own listener has run by then). */
+static void activity_work_handler(struct k_work *work) {
+#if HAS_UG
+    bool usb_ok = !IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_AUTO_OFF_USB) || zmk_usb_is_powered();
+    if (zmk_activity_get_state() == ZMK_ACTIVITY_ACTIVE && ug_wanted >= 0 && usb_ok) {
+        bool on = false;
+        zmk_rgb_underglow_get_state(&on);
+        if (on != (bool)ug_wanted) {
+            press_release(DEVICE_DT_NAME(DT_NODELABEL(rgb_ug)), ug_wanted ? RGB_ON_CMD : RGB_OFF_CMD, 0);
+        }
+    }
+#endif
+    schedule_after(false, true, K_MSEC(100));
+}
+
+static K_WORK_DELAYABLE_DEFINE(activity_work, activity_work_handler);
 
 static int status_hid_listener(const zmk_event_t *eh) {
     const struct raw_hid_received_event *rx = as_raw_hid_received_event(eh);
@@ -368,6 +410,15 @@ static int status_hid_listener(const zmk_event_t *eh) {
     }
 #endif
 
+    if (as_zmk_activity_state_changed(eh) != NULL) {
+        k_work_reschedule(&activity_work, K_MSEC(150));
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    if (as_zmk_usb_conn_state_changed(eh) != NULL) {
+        /* USB power can switch the underglow off/on (AUTO_OFF_USB). */
+        k_work_reschedule(&activity_work, K_MSEC(150));
+    }
+
     bool profiles = as_zmk_ble_active_profile_changed(eh) != NULL ||
                     as_zmk_endpoint_changed(eh) != NULL;
     schedule(profiles);
@@ -385,6 +436,7 @@ ZMK_SUBSCRIPTION(status_hid, zmk_peripheral_battery_state_changed);
 ZMK_SUBSCRIPTION(status_hid, zmk_ble_active_profile_changed);
 #endif
 ZMK_SUBSCRIPTION(status_hid, zmk_endpoint_changed);
+ZMK_SUBSCRIPTION(status_hid, zmk_activity_state_changed);
 #if IS_ENABLED(CONFIG_ZMK_USB)
 ZMK_SUBSCRIPTION(status_hid, zmk_usb_conn_state_changed);
 #endif
